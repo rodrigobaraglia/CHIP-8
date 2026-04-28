@@ -63,19 +63,17 @@ load_rom :: proc(cpu: ^Cpu, path: string) -> vmem.Arena {
 }
 
 // consume two bytes and combine into a single 16 bits instruction
-fetch :: proc(cpu: ^Cpu) -> u16 {
+fetch :: proc(cpu: ^Cpu) -> (u16, bool) {
+	if cpu.pc >= len(cpu.ram) {
+		return 0, false
+	}
 	high := u16(cpu.ram[cpu.pc])
 	low := u16(cpu.ram[cpu.pc + 1])
 	high = high << 8
 	opcode := high | low
 	cpu.pc += 2
-	return opcode
+	return opcode, true
 }
-
-has_next :: proc(cpu: ^Cpu) -> bool {
-	return cpu.pc < cpu.p_len + 0x200
-}
-
 
 decode :: proc(input: u16) -> Instruction {
 	op := (input & 0xF000) >> 12
@@ -138,23 +136,26 @@ main :: proc() {
 
 	posY: i32 = 0
 	for !raylib.WindowShouldClose() {
-		if has_next(&cpu) {
-			opcode := fetch(&cpu)
-			instruction := decode(opcode)
-			execute(&cpu, instruction)
-			mapping := raylib.TextFormat("Instruction: %v, pc:%#X,", instruction.op, cpu.pc)
-			fmt.printfln("Instruction: %v, pc:%#X", instruction.op, cpu.pc)
-			raylib.BeginDrawing()
-			raylib.DrawText(
-				text = mapping,
-				posX = 10,
-				posY = posY,
-				fontSize = 12,
-				color = raylib.GREEN,
-			)
 
-			raylib.EndDrawing()
-			posY += 10
+		opcode, ok := fetch(&cpu)
+		if !ok {
+			mapping := raylib.TextFormat("fetch error, CHIP-8 is out of memory")
+			fmt.printfln("fetch error, CHIP-8 is out of memory")
 		}
+		instruction := decode(opcode)
+		execute(&cpu, instruction)
+		mapping := raylib.TextFormat("Instruction: %v, pc:%#X,", instruction.op, cpu.pc)
+		fmt.printfln("Instruction: %v, pc:%#X", instruction.op, cpu.pc)
+		raylib.BeginDrawing()
+		raylib.DrawText(
+			text = mapping,
+			posX = 10,
+			posY = posY,
+			fontSize = 12,
+			color = raylib.GREEN,
+		)
+
+		raylib.EndDrawing()
+		posY += 10
 	}
 }
