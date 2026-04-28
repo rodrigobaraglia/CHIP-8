@@ -1,5 +1,3 @@
-# A CHIP-8 emulator written in Odin
-
 ## Specifications
 
 CHIP-8 has the following components:
